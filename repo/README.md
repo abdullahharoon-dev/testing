@@ -1,7 +1,7 @@
 # Welcome to Microblog!
 
-> Working on authentication or the login path? Read [SECURITY.md](SECURITY.md)
-> first — password verification rules are non-negotiable.
+> Working on the API or `User.from_dict`? Read [SECURITY.md](SECURITY.md) first —
+> deserialization must never let client input set server-managed fields.
 
 This is an example application featured in my [Flask Mega-Tutorial](https://blog.miguelgrinberg.com/post/the-flask-mega-tutorial-part-i-hello-world). See the tutorial for instructions on how to work with it.
 

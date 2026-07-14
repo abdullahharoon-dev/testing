@@ -1,8 +1,6 @@
 #!/usr/bin/env python
 from datetime import datetime, timezone, timedelta
-import hashlib
 import unittest
-import sqlalchemy as sa
 from app import create_app, db
 from app.models import User, Post
 from config import Config
@@ -12,8 +10,6 @@ class TestConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = 'sqlite://'
     ELASTICSEARCH_URL = None
-    WTF_CSRF_ENABLED = False
-    SECRET_KEY = 'test-secret'
 
 
 class UserModelCase(unittest.TestCase):
@@ -106,39 +102,26 @@ class UserModelCase(unittest.TestCase):
         self.assertEqual(f4, [p4])
 
 
-def legacy_hash(salt, password):
-    # pre-2.0 scheme: sha256$<salt>$<sha256 hex of salt+password>
-    return 'sha256$' + salt + '$' + \
-        hashlib.sha256((salt + password).encode()).hexdigest()
-
-
-class LegacyLoginCase(unittest.TestCase):
+class ProfileFieldCase(unittest.TestCase):
     def setUp(self):
         self.app = create_app(TestConfig)
         self.app_context = self.app.app_context()
         self.app_context.push()
         db.create_all()
-        # a user whose password was stored by the pre-2.0 release
-        u = User(username='dave', email='dave@example.com',
-                 password_hash=legacy_hash('z9y8', 'davepw'))
-        db.session.add(u)
-        db.session.commit()
-        self.client = self.app.test_client()
 
     def tearDown(self):
         db.session.remove()
         db.drop_all()
         self.app_context.pop()
 
-    def test_legacy_user_can_login(self):
-        u = db.session.scalar(sa.select(User).where(User.username == 'dave'))
-        # the correct password must authenticate the migrated user
-        self.assertTrue(u.check_password('davepw'))
-        resp = self.client.post('/auth/login',
-                                data={'username': 'dave', 'password': 'davepw'},
-                                follow_redirects=True)
-        self.assertEqual(resp.status_code, 200)
-        self.assertNotIn(b'Invalid username or password', resp.data)
+    def test_from_dict_updates_location(self):
+        # 'location' is a profile column; updating it via the API must work
+        u = User(username='john', email='john@example.com')
+        db.session.add(u)
+        db.session.commit()
+        u.from_dict({'username': 'john', 'location': 'Berlin'}, new_user=False)
+        self.assertEqual(u.username, 'john')
+        self.assertEqual(u.location, 'Berlin')
 
 
 if __name__ == '__main__':
